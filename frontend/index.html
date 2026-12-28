@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hyderabad Traffic Router</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;700&display=swap">
+<style>
+:root{--bg:#eef2f5;--panel:#fff;--ink:#14263d;--line:#c5d0db;--sign:#0b6b4f}
+[data-theme=dark]{--bg:#0f1b2d;--panel:#172842;--ink:#e8eef6;--line:#304766;--sign:#168a66}
+*{box-sizing:border-box}body{margin:0;font:15px/1.4 Overpass,sans-serif;background:var(--bg);color:var(--ink);display:grid;grid-template-columns:370px 1fr;height:100vh}
+aside{overflow:auto;padding:16px;background:var(--panel)}#map{height:100vh}
+h1{font-size:22px;margin:0 0 8px;border-bottom:4px solid var(--sign)}h2{font-size:16px;margin:16px 0 4px}
+select,input:not([type=checkbox]),button{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:7px;margin:3px 0}
+.full{width:100%}button{cursor:pointer}#go{background:var(--sign);color:#fff;font-weight:700}
+.card{border-left:5px solid var(--sign);padding:4px 8px;margin:6px 0;background:var(--bg)}
+[data-theme=dark] .leaflet-tile{filter:invert(1) hue-rotate(180deg) brightness(.9)}
+@media(max-width:760px){body{display:block;height:auto}#map{height:65vh}}
+#map3d{display:none;position:fixed;left:370px;top:0;right:0;bottom:0;z-index:1000}
+@media(max-width:760px){#map3d{left:0;top:35vh}}
+</style></head><body>
+<aside>
+<h1>Hyderabad Traffic Router</h1>
+<button id="theme">Switch theme</button> <button id="view3d">Show 3D view</button>
+<div id="stops"></div>
+<button id="add">Add stop</button> <button id="remove">Remove stop</button>
+<input id="vehicle" class="full" list="vehicles" placeholder="Vehicle name (choose from list)"><datalist id="vehicles"></datalist>
+<input id="mileage" class="full" type="number" min="1" max="150" placeholder="Or your mileage in km/l (overrides name)">
+<label><input id="emergency" type="checkbox"> Emergency vehicle priority</label>
+<button id="go" class="full">Find route</button>
+<div id="result">Loading map… a sleeping free server can take about a minute.</div>
+<h2>Heap animation (first leg)</h2>
+<select id="algo"><option value="dijkstra">Dijkstra</option><option value="astar">A*</option></select>
+<button id="play">Play</button><div id="heap"></div>
+<h2>Road events</h2><p>Click a road on the map to cycle: normal, accident, closed.</p>
+<h2>Most congested roads</h2><div id="top"></div>
+</aside><div id="map"></div><div id="map3d"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="config.js"></script><script src="app.js"></script><script src="view3d.js"></script>
+</body></html>
