@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Admin · Hyderabad Traffic</title>
+<link rel="stylesheet" href="style.css">
+<script>
+  (function () {
+    try {
+      var t = localStorage.getItem('tr_theme');
+      if (t !== 'light' && t !== 'dark') t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      document.documentElement.dataset.theme = t;
+    } catch (e) {}
+  })();
+</script>
+</head>
+<body class="admin-page">
+<div class="admin-wrap">
+  <div id="loginView" class="admin-login" hidden>
+    <h1>Traffic admin</h1>
+    <p>Sign in to add city-wide incidents, remove them, or reset the demo for all users.</p>
+    <div class="admin-card">
+      <label class="field"><span>Admin password</span><input type="password" id="pw" autocomplete="current-password" placeholder="Password"></label>
+      <button class="btn primary wide" id="loginBtn" type="button">Sign in</button>
+      <p class="admin-note" id="loginNote"></p>
+    </div>
+    <p class="admin-note"><a href="/">← Back to the live map</a></p>
+  </div>
+
+  <div id="appView" hidden>
+    <div class="admin-top">
+      <h1>Traffic admin</h1>
+      <span class="badge-sim">City-wide</span>
+      <span class="spacer"></span>
+      <button class="btn ghost" id="themeBtn" type="button" aria-label="Switch light or dark theme"></button>
+      <a class="btn ghost" href="/">Open map</a>
+      <button class="btn ghost" id="logoutBtn" type="button">Log out</button>
+    </div>
+    <div class="admin-note" id="statusLine" style="margin:0 0 12px">Loading status…</div>
+    <div class="admin-stats" id="stats"></div>
+
+    <div class="admin-grid">
+      <div class="admin-card">
+        <h2>Create an incident</h2>
+        <p class="hint">Every visitor sees this at once. It changes traffic, routes and alerts for all users.</p>
+        <div class="field"><span>Type</span>
+          <div class="seg" id="incType" style="display:grid;grid-template-columns:repeat(4,1fr);width:100%">
+            <button type="button" data-type="accident" class="on">Accident</button>
+            <button type="button" data-type="roadwork">Roadwork</button>
+            <button type="button" data-type="closure">Closure</button>
+            <button type="button" data-type="event">Event</button>
+          </div>
+        </div>
+        <div class="field"><span>Road</span>
+          <button class="select-btn placeholder" id="roadBtn" type="button"><span class="sb-ic" id="roadIco"></span><span class="sb-name">Choose a road…</span><span class="sb-hint" id="roadChev"></span></button>
+        </div>
+        <p class="admin-road-picked" id="roadPicked" hidden></p>
+        <label class="field"><span>Severity <b id="sevVal">80%</b></span><input type="range" id="sev" min="10" max="100" step="5" value="80"></label>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+          <label class="field"><span>Duration (minutes)</span><input type="number" id="mins" min="1" max="1440" value="45" inputmode="numeric"></label>
+          <label class="field"><span>Note (optional)</span><input type="text" id="note" maxlength="120" placeholder="e.g. Metro work near gate 2"></label>
+        </div>
+        <label class="switch-row" style="margin-bottom:10px"><span class="switch-text"><b>Never expires</b><small>Stays until you delete it</small></span><input class="switch" type="checkbox" id="perm"></label>
+        <button class="btn primary wide" id="createBtn" type="button">Add city-wide incident</button>
+      </div>
+
+      <div class="admin-card">
+        <div class="card-head"><h2>Active incidents</h2><button class="btn ghost" id="clearAll" type="button">Clear all</button></div>
+        <div id="incList"></div>
+        <p class="admin-note">Incidents expire on their own. Permanent ones stay until you delete them.</p>
+        <hr style="border:0;border-top:1px solid var(--line);margin:14px 0">
+        <h2>Reset the demo</h2>
+        <p class="hint">Clears all incidents and traffic history, then restarts the simulation. Connected users reload their live data.</p>
+        <button class="btn ghost" id="resetBtn" type="button">Reset demo for everyone</button>
+      </div>
+    </div>
+    <p class="admin-note">Traffic is simulated for this class demo. Admin changes apply to all users.</p>
+  </div>
+</div>
+<div id="toasts" class="toasts" aria-live="polite"></div>
+<script src="js/core.js"></script>
+<script>
+(function () {
+  'use strict';
+  const { icon, esc, toast, openPicker } = window.UI;
+  const $ = id => document.getElementById(id);
+  const INC_LABEL = { accident: 'Accident', closure: 'Road closure', roadwork: 'Roadwork', event: 'Event' };
+  const INC_ICON = { accident: 'warning', closure: 'closure', roadwork: 'roadwork', event: 'event' };
+  const state = { net: null, type: 'accident', edgeId: null, timer: null, incidents: [] };
+
+  async function api(path, opts) {
+    const r = await fetch(path, opts);
+    let b = null;
+    try { b = await r.json(); } catch (e) {}
+    if (!r.ok) throw new Error((b && b.error) || 'Request failed (' + r.status + ')');
+    return b;
+  }
+  const post = (path, data) => api(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data || {}) });
+
+  function updateThemeBtn() {
+    const dark = document.documentElement.dataset.theme === 'dark';
+    $('themeBtn').innerHTML = icon(dark ? 'sun' : 'moon', 17) + ' ' + (dark ? 'Light' : 'Dark');
+  }
+  $('themeBtn').addEventListener('click', () => {
+    const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = next;
+    try { localStorage.setItem('tr_theme', next); } catch (e) {}
+    updateThemeBtn();
+  });
+  updateThemeBtn();
+
+  function show(view) {
+    $('loginView').hidden = view !== 'login';
+    $('appView').hidden = view !== 'app';
+  }
+
+  function renderIncidents(list) {
+    state.incidents = list || [];
+    const host = $('incList');
+    if (!state.incidents.length) { host.innerHTML = '<div class="admin-empty">No city-wide incidents right now.</div>'; return; }
+    const now = Date.now();
+    host.innerHTML = state.incidents.map(inc => {
+      const local = false;
+      let meta = Math.round((inc.severity || 0.8) * 100) + '% severity · ' + (inc.type === 'closure' ? 'road closed' : 'adds congestion');
+      meta += inc.expiresAt ? ' · expires ' + new Date(inc.expiresAt).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }) : ' · permanent';
+      if (inc.expiresAt && inc.expiresAt < now) meta = 'Expired';
+      return '<div class="admin-inc"><span class="alert-ic">' + icon(INC_ICON[inc.type] || 'warning', 16) + '</span><div class="alert-main"><div class="alert-title">' + esc(INC_LABEL[inc.type] || 'Incident') + ' · ' + esc(inc.edgeName || 'Road') + '</div><div class="alert-meta">' + esc(meta) + (inc.note ? ' · ' + esc(inc.note) : '') + '</div></div><div class="alert-actions"><button type="button" data-del="' + inc.id + '" title="Delete incident" aria-label="Delete incident">' + icon('trash', 15) + '</button></div></div>';
+    }).join('');
+  }
+  $('incList').addEventListener('click', async e => {
+    const b = e.target.closest('[data-del]');
+    if (!b) return;
+    try { await api('/api/admin/incidents/' + encodeURIComponent(b.dataset.del), { method: 'DELETE' }); toast('Incident removed for all users', { icon: 'check' }); refresh(); }
+    catch (err) { toast(err.message, { icon: 'warning' }); }
+  });
+
+  async function refresh() {
+    try {
+      const s = await api('/api/admin/status');
+      const sum = s.summary || {};
+      $('stats').innerHTML =
+        '<div class="stat"><i class="dot level-2"></i><b>' + (sum.avg != null ? Math.round(sum.avg) + '%' : '–') + '</b><span>Avg congestion</span></div>' +
+        '<div class="stat"><i class="dot level-0"></i><b>' + (s.sseClients || 0) + '</b><span>Live viewers</span></div>' +
+        '<div class="stat"><i class="dot closed"></i><b>' + (s.incidents ? s.incidents.length : 0) + '</b><span>Active incidents</span></div>' +
+        '<div class="stat"><i class="dot slow"></i><b>' + (s.historyPoints || 0) + '</b><span>History points</span></div>';
+      $('statusLine').textContent = 'Live · ' + (sum.rush || 'simulated traffic') + ' · tick ' + (s.tickMs || 2000) + ' ms · updated ' + new Date().toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', second: '2-digit' });
+      renderIncidents(s.incidents || []);
+    } catch (err) {
+      $('statusLine').textContent = err.message;
+    }
+  }
+
+  async function loadNetwork() {
+    if (state.net) return state.net;
+    state.net = await api('/api/network');
+    return state.net;
+  }
+  function openRoadPicker() {
+    if (!state.net) return;
+    const seen = new Set(), items = [];
+    state.net.edges.forEach(e => {
+      if (!e.name || seen.has(e.name)) return;
+      seen.add(e.name);
+      items.push({ title: e.name, sub: (state.net.classes && e.hw ? e.hw : 'road') + ' · ' + e.km + ' km', edgeId: e.id, icon: 'road', search: (e.name + ' ' + e.hw).toLowerCase() });
+    });
+    items.sort((a, b) => a.title.localeCompare(b.title));
+    openPicker({
+      title: 'Choose a road', placeholder: 'Search road names…', items,
+      onPick: it => {
+        state.edgeId = it.edgeId;
+        $('roadBtn').classList.remove('placeholder');
+        $('roadBtn').querySelector('.sb-name').textContent = it.title;
+        $('roadPicked').hidden = false;
+        $('roadPicked').textContent = 'Selected: ' + it.title + ' (' + it.sub + ')';
+      },
+    });
+  }
+  function setType(type) {
+    state.type = type;
+    $('incType').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.type === type));
+    $('sev').disabled = type === 'closure';
+    if (type === 'closure') { $('sev').value = '100'; $('sevVal').textContent = '100%'; }
+  }
+  function wireApp() {
+    $('roadBtn').addEventListener('click', openRoadPicker);
+    $('incType').addEventListener('click', e => { const b = e.target.closest('[data-type]'); if (b) setType(b.dataset.type); });
+    $('sev').addEventListener('input', e => { $('sevVal').textContent = e.target.value + '%'; });
+    $('createBtn').addEventListener('click', async () => {
+      if (state.edgeId == null) { toast('Choose a road first', { icon: 'info' }); return; }
+      const btn = $('createBtn');
+      btn.disabled = true;
+      try {
+        const body = { type: state.type, edgeId: state.edgeId, severity: Number($('sev').value) / 100 };
+        const mins = Number($('mins').value);
+        if ($('perm').checked) body.permanent = true; else if (mins >= 1) body.minutes = mins;
+        const note = $('note').value.trim(); if (note) body.note = note;
+        await post('/api/admin/incidents', body);
+        toast((INC_LABEL[state.type] || 'Incident') + ' added for all users', { icon: INC_ICON[state.type] || 'check' });
+        $('note').value = '';
+        refresh();
+      } catch (err) { toast(err.message, { icon: 'warning' }); }
+      btn.disabled = false;
+    });
+    $('clearAll').addEventListener('click', async () => {
+      if (!state.incidents.length) { toast('No incidents to clear', { icon: 'info' }); return; }
+      try { await post('/api/admin/incidents/clear'); toast('All city-wide incidents cleared', { icon: 'check' }); refresh(); }
+      catch (err) { toast(err.message, { icon: 'warning' }); }
+    });
+    $('resetBtn').addEventListener('click', async () => {
+      if (!window.confirm('Reset the demo for everyone? This clears incidents and traffic history.')) return;
+      try { await post('/api/admin/reset'); toast('Demo reset for all users', { icon: 'refresh' }); refresh(); }
+      catch (err) { toast(err.message, { icon: 'warning' }); }
+    });
+    $('logoutBtn').addEventListener('click', async () => {
+      try { await post('/api/admin/logout'); } catch (e) {}
+      if (state.timer) clearInterval(state.timer);
+      show('login');
+    });
+  }
+
+  async function enterApp() {
+    show('app');
+    try { await loadNetwork(); } catch (e) { toast('Road list could not load: ' + e.message, { icon: 'warning' }); }
+    $('roadIco').innerHTML = icon('road', 17);
+    $('roadChev').innerHTML = icon('down', 15);
+    refresh();
+    if (state.timer) clearInterval(state.timer);
+    state.timer = setInterval(() => { if (!document.hidden) refresh(); }, 4000);
+  }
+
+  async function login() {
+    const pw = $('pw').value;
+    if (!pw) { $('loginNote').textContent = 'Enter the admin password.'; return; }
+    const btn = $('loginBtn');
+    btn.disabled = true;
+    $('loginNote').textContent = 'Signing in…';
+    try {
+      await post('/api/admin/login', { password: pw });
+      $('pw').value = '';
+      $('loginNote').textContent = '';
+      enterApp();
+    } catch (err) {
+      $('loginNote').textContent = err.message;
+    }
+    btn.disabled = false;
+  }
+  $('loginBtn').addEventListener('click', login);
+  $('pw').addEventListener('keydown', e => { if (e.key === 'Enter') login(); });
+
+  async function init() {
+    wireApp();
+    try {
+      const s = await api('/api/admin/session');
+      if (!s.enabled) {
+        show('login');
+        $('loginNote').textContent = 'Admin is disabled. Set ADMIN_PASSWORD (at least 6 characters) in the server environment, then restart.';
+        $('loginBtn').disabled = true;
+        return;
+      }
+      if (s.authed) enterApp(); else show('login');
+    } catch (err) {
+      show('login');
+      $('loginNote').textContent = 'Cannot reach the server: ' + err.message;
+    }
+  }
+  init();
+})();
+</script>
+</body>
+</html>

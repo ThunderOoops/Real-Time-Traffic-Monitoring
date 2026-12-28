@@ -1,0 +1,26 @@
+# Render Blueprint for the Hyderabad Traffic app.
+# Docs: https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: hyderabad-traffic
+    runtime: node
+    plan: free
+    rootDir: backend
+    buildCommand: "node --version"
+    startCommand: "node server.js"
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY
+        value: "1"
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: ADMIN_SESSION_SECRET
+        generateValue: true
+      - key: DB_PATH
+        value: /var/data/traffic.db
+    disk:
+      name: traffic-data
+      mountPath: /var/data
+      sizeGB: 1

@@ -1,1 +1,16 @@
-{"name":"traffic-api","version":"1.0.0","scripts":{"start":"node server.js"},"engines":{"node":">=18"}}
+{
+  "name": "hyderabad-traffic-server",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Real-Time Traffic Monitoring and Route Optimization System (Hyderabad) - Node.js server",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "smoke": "node test/smoke.mjs",
+    "loadtest": "node test/loadtest.mjs"
+  },
+  "engines": {
+    "node": ">=22.5"
+  }
+}

@@ -1,21 +1,107 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Real-Time Traffic Monitoring and Route Optimization System</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;700&display=swap">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-<link rel="stylesheet" href="style.css"><script src="theme.js"></script></head><body>
-<nav><b>Real-Time Traffic Monitoring</b><div class="row"><button onclick="switchTheme()">Theme</button><a class="btn primary" href="app.html">Open dashboard</a></div></nav>
-<main class="home">
-<h1>Hyderabad traffic, live</h1><p class="mute" id="status">Connecting to live feed…</p>
-<div class="kpis"><div class="card"><div class="big" id="avg">–</div>average congestion</div><div class="card"><div class="big" id="heavy">–</div>heavy roads</div><div class="card"><div class="big" id="slow">–</div>slow roads</div><div class="card"><div class="big" id="clear">–</div>clear roads</div></div>
-<div class="monitor"><div id="live"></div><div class="card"><h3>Most congested now</h3><div id="worst"></div></div></div>
-<h2>Explore more</h2>
-<div class="features">
-<a class="card" href="app.html#dir"><h3>Route planner</h3><p>Fastest route and alternates, with multiple stops and emergency priority.</p></a>
-<a class="card" href="app.html#traf"><h3>Incident simulator</h3><p>Mark accidents or closed roads and watch routes change.</p></a>
-<a class="card" href="app.html#dir"><h3>Fuel prediction</h3><p>Optional. Add your vehicle or mileage to see fuel and cost.</p></a>
-<a class="card" href="app.html#dir"><h3>3D drive view</h3><p>Follow your route through a 3D city with moving traffic.</p></a>
-<a class="card" href="app.html#exp"><h3>Explore places</h3><p>Search places and start or end a trip there.</p></a>
-<a class="card" href="app.html#algo"><h3>Algorithm visualiser</h3><p>See Dijkstra and A* work through the min-heap.</p></a>
-</div></main>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="config.js"></script><script src="home.js"></script></body></html>
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f2f2f7">
+<title>Hyderabad Traffic · Real-Time Monitoring & Route Optimization</title>
+<meta name="description" content="Live simulated traffic map of Hyderabad with routing, alternatives, incident alerts, fuel estimates, algorithm visualiser and a 3D drive view. Advanced Data Structures project.">
+<link rel="stylesheet" href="vendor/maplibre-gl.css">
+<link rel="stylesheet" href="style.css">
+<script>
+  (function () {
+    try {
+      var t = localStorage.getItem('tr_theme');
+      if (t !== 'light' && t !== 'dark') t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      document.documentElement.dataset.theme = t;
+    } catch (e) {}
+    window.__TR3D_READY = false;
+  })();
+</script>
+</head>
+<body>
+<div id="map" aria-label="Live traffic map of Hyderabad"></div>
+
+<div id="bootOverlay" class="boot-overlay" role="status">
+  <div class="boot-card" id="bootCard">
+    <div class="boot-spin" aria-hidden="true"></div>
+    <b>Loading Hyderabad road network…</b>
+    <span>1,700+ real roads from OpenStreetMap</span>
+  </div>
+</div>
+
+<header class="topbar">
+  <div class="search-shell" id="searchShell">
+    <div class="searchbar" role="search">
+      <span class="sb-ic" id="searchIcon" aria-hidden="true"></span>
+      <input id="searchInput" type="search" placeholder="Search places, areas or roads in Hyderabad" autocomplete="off" spellcheck="false" enterkeyhint="search" aria-label="Search places, areas or roads in Hyderabad">
+      <button id="searchClear" class="sb-clear" hidden aria-label="Clear search"></button>
+    </div>
+    <div class="search-results" id="searchResults" hidden></div>
+  </div>
+  <div class="top-right">
+    <div class="status-pill" id="statusPill" title="Live traffic status">
+      <span class="live-dot" id="statusDot"></span>
+      <span id="statusText">Connecting…</span>
+    </div>
+    <button class="icon-btn glass" id="themeBtn" aria-label="Switch light or dark theme" title="Switch theme"></button>
+  </div>
+</header>
+<div class="offline-pill" id="offlinePill" hidden></div>
+
+<aside id="panel" class="panel" aria-label="Traffic controls and details">
+  <div class="sheet-handle" id="sheetHandle" aria-hidden="true"><span></span></div>
+  <div class="panel-head">
+    <div class="brand">
+      <div class="brand-title">Hyderabad Traffic</div>
+      <div class="brand-sub"><span class="badge-sim">Simulated</span><span id="updatedText">Connecting…</span></div>
+    </div>
+    <div class="tabs" role="tablist" id="tabs" aria-label="Sections"></div>
+  </div>
+  <div class="panel-body" id="panelBody">
+    <section id="tab-live" class="tab-pane on" role="tabpanel" aria-label="Live traffic"></section>
+    <section id="tab-route" class="tab-pane" role="tabpanel" aria-label="Directions"></section>
+    <section id="tab-explore" class="tab-pane" role="tabpanel" aria-label="Explore"></section>
+    <section id="tab-algo" class="tab-pane" role="tabpanel" aria-label="Algorithm visualiser"></section>
+  </div>
+</aside>
+
+<div class="map-controls" id="mapControls">
+  <button class="map-btn" id="zoomIn" title="Zoom in" aria-label="Zoom in"></button>
+  <button class="map-btn" id="zoomOut" title="Zoom out" aria-label="Zoom out"></button>
+  <button class="map-btn" id="fitBtn" title="Show all of Hyderabad" aria-label="Show all of Hyderabad"></button>
+  <button class="map-btn accent" id="open3dBtn" title="Open 3D drive view" aria-label="Open 3D drive view"></button>
+</div>
+
+<div id="toasts" class="toasts" aria-live="polite"></div>
+
+<div id="view3d" class="view3d" hidden>
+  <div id="view3dCanvas" class="view3d-canvas"></div>
+  <div class="v3d-top">
+    <button id="close3d" class="icon-btn glass dark" aria-label="Close 3D view" title="Back to map"></button>
+    <div class="v3d-title" id="v3dTitle">3D drive view</div>
+    <button id="v3dMode" class="pill-btn" title="Switch camera">Chase camera</button>
+  </div>
+  <div id="v3dLoading" class="v3d-loading">
+    <div class="boot-spin" aria-hidden="true"></div>
+    <b>Building the 3D city…</b>
+    <span id="v3dLoadText">Loading buildings and cars</span>
+  </div>
+  <div id="v3dError" class="v3d-error" hidden></div>
+  <div class="v3d-hud" id="v3dHud" hidden>
+    <div class="hud-speed"><b id="v3dSpeed">0</b><span>km/h</span></div>
+    <div class="hud-main">
+      <div class="hud-instruction" id="v3dInstruction">—</div>
+      <div class="hud-sub"><span id="v3dRemain">—</span><span id="v3dEta">—</span><span id="v3dFuel"></span></div>
+    </div>
+  </div>
+  <div class="v3d-hint" id="v3dHint">Drag to look around · scroll or pinch to zoom · traffic moves at its real speed</div>
+</div>
+
+<script src="vendor/maplibre-gl.js"></script>
+<script src="js/core.js"></script>
+<script src="js/map.js"></script>
+<script src="js/view3d.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
