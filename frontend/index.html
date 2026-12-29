@@ -70,7 +70,7 @@
   <button class="map-btn" id="zoomIn" title="Zoom in" aria-label="Zoom in"></button>
   <button class="map-btn" id="zoomOut" title="Zoom out" aria-label="Zoom out"></button>
   <button class="map-btn" id="fitBtn" title="Show all of Hyderabad" aria-label="Show all of Hyderabad"></button>
-  <button class="map-btn accent" id="open3dBtn" title="Open 3D drive view" aria-label="Open 3D drive view"></button>
+  <button class="map-btn accent" id="open3dBtn" title="Open 3D map view" aria-label="Open 3D map view"></button>
 </div>
 
 <div id="toasts" class="toasts" aria-live="polite"></div>
@@ -79,8 +79,8 @@
   <div id="view3dCanvas" class="view3d-canvas"></div>
   <div class="v3d-top">
     <button id="close3d" class="icon-btn glass dark" aria-label="Close 3D view" title="Back to map"></button>
-    <div class="v3d-title" id="v3dTitle">3D drive view</div>
-    <button id="v3dMode" class="pill-btn" title="Switch camera">Chase camera</button>
+    <div class="v3d-title" id="v3dTitle">3D map view</div>
+    <button id="v3dMode" class="pill-btn" title="Switch between the free city map and following the car">Follow car</button>
   </div>
   <div id="v3dLoading" class="v3d-loading">
     <div class="boot-spin" aria-hidden="true"></div>
@@ -95,7 +95,7 @@
       <div class="hud-sub"><span id="v3dRemain">—</span><span id="v3dEta">—</span><span id="v3dFuel"></span></div>
     </div>
   </div>
-  <div class="v3d-hint" id="v3dHint">Drag to look around · scroll or pinch to zoom · traffic moves at its real speed</div>
+  <div class="v3d-hint" id="v3dHint">Drag to rotate · right-drag or Shift-drag to move · scroll or pinch to zoom · double-click to reset · traffic moves at its real speed</div>
 </div>
 
 <script src="vendor/maplibre-gl.js"></script>
